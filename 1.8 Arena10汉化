@@ -1,0 +1,172 @@
+local Translations = {
+    ["Toggle"]="开关",
+    ["Lock"] = "锁定",
+    ["1.8 Arena"] = "汉化者亻丫公益",
+    ["v1.0.0 by l10"] = "版本1.0.0 原作者l10"
+    ["Combat"] = "战斗",
+    ["Killaura"] = "杀戮光环",
+    ["Ignore Friends"] = "勿略好友",
+    ["Attack Speed"] = "攻击速度",
+    ["Attack Range"] = "攻击范围",
+    ["Auto Farm"] = "自动打全图人不是1秒1秒",
+    ["Noclip"] = "穿墙",
+    ["Auto Spin"] = "自动旋转虽然看不出",
+    ["Always Critical"] = "打一下就暴击",
+    ["Knockback Adjuster"] = "击退调整好像没什么用",
+    ["Knockback %"] = "击退百分比",
+    ["Godmode"] = "无敌好像没有用",
+    ["Autoblock"] = "自动格挡看不出来可是已经",
+    ["Movement"] = "移动",
+    ["Walkspeed Adjustor"] = "行走速度调整",
+    ["Walk Speed"] = "行走速度",
+    ["Sprint Speed Adjustor"] = "冲刺速度调整",
+    ["Sprint Speed"] = "冲刺速度",
+    ["Crouch Speed Adjuster"] = "蹲走速度调整",
+    ["Crouch Speed"] = "蹲走速度",
+    ["Jump Power Adjustor"] = "跳跃力度调整",
+    ["Jump Power"] = "跳跃力度",
+    ["Bunny Hop"] = "兔子跳跃力",
+    ["World"] = "世界",
+    ["Gravity Adjustor"] = "重力调整",
+    ["Gravity"] = "重力",
+    ["Misc"] = "杂项",
+    ["Block Placing"] = "方块放置",
+    ["Fast Place"] = "快速放置好像没什么用",
+    ["Place Speed"] = "放置速度",
+    ["Settings"] = "设置",
+    ["Themes"] = "主题",
+    ["Background color"] = "背景颜色",
+    ["Main color"] = "主色调",
+    ["Accent color"] = "强调色",
+    ["Outline color"] = "轮廓色",
+    ["Font color"] = "字体颜色",
+    ["Font Face"] = "字体",
+    ["Theme list"] = "主题列表",
+    ["Set as default"] = "设为默认",
+    ["Custom theme name"] = "自定义主题名称",
+    ["Create theme"] = "创建主题",
+    ["Custom themes"] = "自定义主题",
+    ["Load theme"] = "加载主题",
+    ["Overwrite theme"] = "覆盖主题",
+    ["Delete theme"] = "删除主题",
+    ["Refresh list"] = "刷新列表",
+    ["Reset default"] = "恢复默认",
+    ["Configuration"] = "配置",
+    ["Config name"] = "配置名称",
+    ["Create config"] = "创建配置",
+    ["Config list"] = "配置列表",
+    ["Load config"] = "加载配置",
+    ["Overwrite config"] = "覆盖配置",
+    ["Delete config"] = "删除配置",
+    ["Set as autoload"] = "设为自动加载",
+    ["Reset autoload"] = "重置自动加载",
+    ["Current autoload config: none"] = "当前自动加载配置：无"
+}
+
+local function translateText(text)
+    if not text or type(text) ~= "string" then return text end
+    if Translations[text] then return Translations[text] end
+    local translated = text
+    for en, cn in pairs(Translations) do
+        translated = translated:gsub(en, cn)
+    end
+    return translated
+end
+
+local translatedElements = {}
+local originalTexts = {}
+
+local function safeTranslateElement(element)
+    if translatedElements[element] then return end
+    
+    pcall(function()
+        if element:IsA("TextLabel") or element:IsA("TextButton") or element:IsA("TextBox") then
+            local currentText = element.Text
+            if currentText and currentText ~= "" then
+                if not originalTexts[element] then
+                    originalTexts[element] = currentText
+                end
+                
+                local translatedText = translateText(currentText)
+                if translatedText ~= currentText then
+                    element.Text = translatedText
+                    translatedElements[element] = true
+                end
+            end
+        end
+    end)
+end
+
+local function reTranslateAllUI()
+    translatedElements = {}
+    for _, gui in ipairs(game:GetService("CoreGui"):GetDescendants()) do
+        safeTranslateElement(gui)
+    end
+    local player = game:GetService("Players").LocalPlayer
+    if player and player:FindFirstChild("PlayerGui") then
+        for _, gui in ipairs(player.PlayerGui:GetDescendants()) do
+            safeTranslateElement(gui)
+        end
+    end
+end
+
+local function setupSmartListener()
+    local function onTextPropertyChanged(element)
+        if translatedElements[element] then
+            local currentText = element.Text
+            local originalText = originalTexts[element]
+            
+            if currentText == originalText or translateText(currentText) == currentText then
+                translatedElements[element] = nil
+                return
+            end
+            
+            local translatedText = translateText(currentText)
+            if translatedText ~= currentText then
+                element.Text = translatedText
+            end
+        else
+            safeTranslateElement(element)
+        end
+    end
+
+    local function addSmartListener(parent)
+        for _, desc in ipairs(parent:GetDescendants()) do
+            safeTranslateElement(desc)
+        end
+        parent.DescendantAdded:Connect(function(descendant)
+            task.wait(0.3)
+            safeTranslateElement(descendant)
+            
+            if descendant:IsA("TextLabel") or descendant:IsA("TextButton") or descendant:IsA("TextBox") then
+                descendant:GetPropertyChangedSignal("Text"):Connect(function()
+                    task.wait(0.1)
+                    onTextPropertyChanged(descendant)
+                end)
+            end
+        end)
+    end
+    
+    pcall(addSmartListener, game:GetService("CoreGui"))
+    local player = game:GetService("Players").LocalPlayer
+    if player and player:FindFirstChild("PlayerGui") then
+        pcall(addSmartListener, player.PlayerGui)
+    end
+end
+
+local function delayedInitialTranslate()
+    task.wait(5)
+    reTranslateAllUI()
+end
+
+task.wait(2)
+setupSmartListener()
+delayedInitialTranslate()
+
+local success, err = pcall(function()
+    loadstring(game:HttpGet("https://raw.githubusercontent.com/Lutosys/1.8arena/refs/heads/main/1.8arena.lua"))()
+end)
+
+if not success then
+    warn("加载失败:", err)
+end
